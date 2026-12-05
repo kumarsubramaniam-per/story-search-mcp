@@ -44,6 +44,14 @@ describe("loadConfig", () => {
     }
   });
 
+  it("rejects an API URL with credentials without echoing them", () => {
+    for (const value of ["http://user:pw-secret@127.0.0.1:3000", "http://user-secret@127.0.0.1:3000"]) {
+      const err = configError(() => loadConfig({ ...base, STORY_SEARCH_URL: value }));
+      expect(err.variable).toBe("STORY_SEARCH_URL");
+      expect(String(err)).not.toContain("secret");
+    }
+  });
+
   it("parses lists", () => {
     const list = " http://a.test , ,http://b.test";
     expect(loadConfig({ ...base, MCP_ALLOWED_ORIGINS: list }).allowedOrigins).toEqual([

@@ -38,6 +38,9 @@ function parseUrl(variable: string, value: string): string {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new ConfigError(variable, "must be an http or https URL");
   }
+  if (url.username !== "" || url.password !== "") {
+    throw new ConfigError(variable, "must not contain a user name or password");
+  }
   return url.href.replace(/\/+$/, "");
 }
 

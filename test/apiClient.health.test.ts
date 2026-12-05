@@ -64,6 +64,15 @@ describe("health()", () => {
     }
   });
 
+  it("reports another contract version even when the rest of the body changed", async () => {
+    for (const reply of [{ apiVersion: 2 }, { ...healthBody, apiVersion: 2 }]) {
+      const err = await rejection(createApiClient({ baseUrl, fetch: fakeFetch(() => json(200, reply)) }).health());
+      expect(err.kind).toBe("version_mismatch");
+      expect(err.apiVersion).toBe(2);
+      expect(err.message).toBe("story-search API contract version 2, this server supports 1");
+    }
+  });
+
   it("bad body on 200", async () => {
     const { modes: _modes, ...withoutModes } = healthBody;
     const bodies = [

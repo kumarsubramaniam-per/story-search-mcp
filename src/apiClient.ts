@@ -40,7 +40,10 @@ export interface SearchResponse {
   [extra: string]: unknown;
 }
 
-export type StorySearchErrorKind = "unreachable" | "api_error" | "http_status" | "bad_response";
+export type StorySearchErrorKind = "unreachable" | "api_error" | "http_status" | "bad_response" | "version_mismatch";
+
+/** The contract version of the story-search API this client understands. */
+export const SUPPORTED_API_VERSION = 1;
 
 /**
  * Every failure of the API client. It never carries a `cause`: errors from `fetch` can embed the request URL,
@@ -50,13 +53,20 @@ export class StorySearchError extends Error {
   readonly kind: StorySearchErrorKind;
   readonly status?: number;
   readonly code?: string;
+  /** version_mismatch: the apiVersion the API reported. */
+  readonly apiVersion?: number;
 
-  constructor(kind: StorySearchErrorKind, message: string, details: { status?: number; code?: string } = {}) {
+  constructor(
+    kind: StorySearchErrorKind,
+    message: string,
+    details: { status?: number; code?: string; apiVersion?: number } = {},
+  ) {
     super(message);
     this.name = "StorySearchError";
     this.kind = kind;
     if (details.status !== undefined) this.status = details.status;
     if (details.code !== undefined) this.code = details.code;
+    if (details.apiVersion !== undefined) this.apiVersion = details.apiVersion;
   }
 }
 
@@ -141,6 +151,15 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
   return {
     async health() {
       const body = await request("/health");
+      // Check the version before the shape: another version may have a different shape, and the caller
+      // must learn that the contract changed rather than see a generic bad response.
+      if (isObject(body) && typeof body.apiVersion === "number" && body.apiVersion !== SUPPORTED_API_VERSION) {
+        throw new StorySearchError(
+          "version_mismatch",
+          `story-search API contract version ${body.apiVersion}, this server supports ${SUPPORTED_API_VERSION}`,
+          { apiVersion: body.apiVersion },
+        );
+      }
       if (!isHealth(body)) throw new StorySearchError("bad_response", BAD_RESPONSE);
       return body;
     },
