@@ -1,0 +1,118 @@
+/** HTTP client for the story-search API's GET /health and GET /search. */
+
+export type Mode = "vector" | "keyword" | "hybrid";
+export type View = "full" | "snippet";
+
+const MODES: readonly string[] = ["vector", "keyword", "hybrid"];
+
+export interface Health {
+  ok: boolean;
+  apiVersion: number;
+  modes: { vector: boolean; keyword: boolean; hybrid: boolean };
+  defaultMode: Mode;
+}
+
+export type StorySearchErrorKind = "unreachable" | "api_error" | "http_status" | "bad_response";
+
+/**
+ * Every failure of the API client. It never carries a `cause`: errors from `fetch` can embed the request URL,
+ * which holds the query text.
+ */
+export class StorySearchError extends Error {
+  readonly kind: StorySearchErrorKind;
+  readonly status?: number;
+  readonly code?: string;
+
+  constructor(kind: StorySearchErrorKind, message: string, details: { status?: number; code?: string } = {}) {
+    super(message);
+    this.name = "StorySearchError";
+    this.kind = kind;
+    if (details.status !== undefined) this.status = details.status;
+    if (details.code !== undefined) this.code = details.code;
+  }
+}
+
+export interface ApiClientOptions {
+  /** Base URL without a trailing slash. */
+  baseUrl: string;
+  fetch?: typeof globalThis.fetch;
+  /** Default 30000. */
+  timeoutMs?: number;
+}
+
+export interface ApiClient {
+  health(): Promise<Health>;
+}
+
+const BAD_RESPONSE = "unexpected response from story-search API";
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isHealth(body: unknown): body is Health {
+  if (!isObject(body)) return false;
+  const { ok, apiVersion, modes, defaultMode } = body;
+  return (
+    typeof ok === "boolean" &&
+    typeof apiVersion === "number" &&
+    isObject(modes) &&
+    typeof modes.vector === "boolean" &&
+    typeof modes.keyword === "boolean" &&
+    typeof modes.hybrid === "boolean" &&
+    typeof defaultMode === "string" &&
+    MODES.includes(defaultMode)
+  );
+}
+
+export function createApiClient(opts: ApiClientOptions): ApiClient {
+  const doFetch = opts.fetch ?? globalThis.fetch;
+  const timeoutMs = opts.timeoutMs ?? 30_000;
+
+  /** GETs `path` (which starts with "/") and returns the parsed JSON body of a 2xx reply. */
+  async function request(path: string): Promise<unknown> {
+    let response: Response;
+    let bodyText: string;
+    try {
+      response = await doFetch(opts.baseUrl + path, {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      bodyText = await response.text();
+    } catch {
+      throw new StorySearchError("unreachable", `story-search API not reachable at ${opts.baseUrl}; is it running?`);
+    }
+
+    let body: unknown;
+    let parsed = true;
+    try {
+      body = JSON.parse(bodyText);
+    } catch {
+      parsed = false;
+    }
+
+    if (!response.ok) {
+      const error = parsed && isObject(body) ? body.error : undefined;
+      if (isObject(error) && typeof error.code === "string" && typeof error.message === "string") {
+        throw new StorySearchError("api_error", `${error.code}: ${error.message}`, {
+          status: response.status,
+          code: error.code,
+        });
+      }
+      throw new StorySearchError("http_status", `story-search API error ${response.status}`, {
+        status: response.status,
+      });
+    }
+
+    if (!parsed) throw new StorySearchError("bad_response", BAD_RESPONSE);
+    return body;
+  }
+
+  return {
+    async health() {
+      const body = await request("/health");
+      if (!isHealth(body)) throw new StorySearchError("bad_response", BAD_RESPONSE);
+      return body;
+    },
+  };
+}
