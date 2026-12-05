@@ -261,6 +261,33 @@ value of `MCP_AUTH_TOKEN`.
   3. If that also fails, document that the container must share a network namespace with the API, and raise it
      with the owner. Changing the API is the API repo's decision, not this one's.
 
+#### Spike findings (milestone 1, 2026-12-05)
+
+Docker Desktop 29.9.2 on macOS, `node:24-slim`, API at `71d2c78`. MCP SDK v2: `@modelcontextprotocol/server`
+2.4.0 and `@modelcontextprotocol/node` 2.1.2.
+
+- **Container to API**
+  - `http://host.docker.internal:3000` gets 403 `forbidden_host`, as predicted.
+  - `--network host` with `http://127.0.0.1:3000` gets 200, but only once Docker Desktop's "Enable host
+    networking" (Settings → Resources → Network) is on. The owner turned it on. With it off: `ECONNREFUSED`.
+  - With host networking, the laptop also reaches a server listening on `127.0.0.1` inside the container.
+  - **So the supported container setup is `--network host` with the default `STORY_SEARCH_URL` and `MCP_HOST`.**
+    The README must name the Docker Desktop setting.
+- **Host header override (not used):** `fetch` silently drops a custom `Host` header (still 403). `node:http`
+  sends it (200). This design keeps `fetch` and never overrides `Host`.
+- **Claude Code over HTTP:** connects to a stateless v2 server built on `node:http` with
+  `localhostHostValidation()` and `localhostOriginValidation()` from `@modelcontextprotocol/node`, and calls a
+  tool. It negotiated protocol `2025-11-25` on most requests and sent one `2026-07-28` request. It also issues
+  `GET /mcp`.
+- **`mcp-remote` 0.17.4 (Claude Desktop's bridge):** works and calls the tool. Before connecting, it probes OAuth
+  discovery paths (`/.well-known/oauth-authorization-server`, `/.well-known/openid-configuration`, with and
+  without `/mcp`).
+  - Consequence for milestone 3: those paths must answer 404, not 401. A 401 on `/mcp` must not advertise
+    OAuth (no `WWW-Authenticate` pointing to an authorization server), so a wrong token gives a plain error
+    instead of a sign-in flow. Milestone 3 tests must cover both.
+- **npm 11 install scripts:** npm now blocks dependency install scripts unless approved. `esbuild` (through
+  `tsx`) has a `postinstall`, which was blocked, and `tsx` still worked.
+
 ### Testing
 
 - Offline vitest, with `fetch` mocked:
