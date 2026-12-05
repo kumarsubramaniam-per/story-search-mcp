@@ -99,6 +99,30 @@ describe("rate limiter", () => {
     expect(await h.fileCount()).toEqual({ date: "2026-12-06", count: 1 });
   });
 
+  it("a clock stepping back across midnight does not reset the day", async () => {
+    const h = await harness(100, 2);
+    h.clock.wall = Date.UTC(2026, 11, 6, 0, 0, 30);
+    const limiter = await h.open();
+    expect(await limiter.tryAcquire()).toEqual(ALLOWED);
+    expect(await limiter.tryAcquire()).toEqual(ALLOWED);
+    h.clock.wall -= 60_000;
+    h.clock.mono += 1;
+    expect(await limiter.tryAcquire()).toEqual({
+      allowed: false,
+      reason: "per_day",
+      retryAfterMs: Date.UTC(2026, 11, 7) - h.clock.wall,
+    });
+    h.clock.wall += 60_000;
+    expect(await limiter.tryAcquire()).toMatchObject({ allowed: false, reason: "per_day" });
+    expect(await h.fileCount()).toEqual({ date: "2026-12-06", count: 2 });
+  });
+
+  it("a stored later day keeps its count after a restart", async () => {
+    const h = await harness(100, 1);
+    await writeFile(join(h.dir, DAILY_COUNT_FILE), JSON.stringify({ date: "2026-12-06", count: 1 }));
+    expect(await (await h.open()).tryAcquire()).toMatchObject({ allowed: false, reason: "per_day" });
+  });
+
   it("a stored earlier day starts from 0", async () => {
     const h = await harness(100, 1);
     await writeFile(join(h.dir, DAILY_COUNT_FILE), JSON.stringify({ date: "2026-12-04", count: 999 }));

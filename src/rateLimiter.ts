@@ -32,9 +32,11 @@ export interface RateLimiter {
 
 const MINUTE_MS = 60_000;
 
-function nextUtcMidnight(epochMs: number): number {
-  const d = new Date(epochMs);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+const DAY_MS = 86_400_000;
+
+/** 00:00 UTC of the day after `date` ("YYYY-MM-DD"). */
+function startOfNextDay(date: string): number {
+  return Date.parse(`${date}T00:00:00Z`) + DAY_MS;
 }
 
 /** Takes the state lock, then loads the daily count. Rejects with StateLockError if another server holds it. */
@@ -47,7 +49,8 @@ export async function createRateLimiter(opts: RateLimiterOptions): Promise<RateL
   const loaded = await loadDailyCount(opts.stateDir);
   let startupWarning: RateLimiter["startupWarning"] = null;
   let day: DailyCount;
-  if (loaded.kind === "ok" && loaded.value.date === today) {
+  // A stored day later than today means the clock went back: keep that day's count rather than reset it.
+  if (loaded.kind === "ok" && loaded.value.date >= today) {
     day = loaded.value;
   } else if (loaded.kind === "unreadable") {
     // A ceiling we can't read is treated as reached, so a damaged file can never reset spend to zero.
@@ -62,7 +65,8 @@ export async function createRateLimiter(opts: RateLimiterOptions): Promise<RateL
   async function acquire(): Promise<AcquireResult> {
     const wall = now();
     const date = utcDate(wall);
-    if (date !== day.date) day = { date, count: 0 };
+    // The day only moves forward ("YYYY-MM-DD" compares as text), so a clock stepping back can't reset it.
+    if (date > day.date) day = { date, count: 0 };
 
     const mono = monotonicNow();
     while (window.length > 0 && window[0]! <= mono - MINUTE_MS) window.shift();
@@ -72,7 +76,7 @@ export async function createRateLimiter(opts: RateLimiterOptions): Promise<RateL
       return { allowed: false, reason: "per_minute", retryAfterMs };
     }
     if (day.count >= opts.perDay) {
-      const retryAfterMs = opts.perDay === 0 ? null : nextUtcMidnight(wall) - wall;
+      const retryAfterMs = opts.perDay === 0 ? null : startOfNextDay(day.date) - wall;
       return { allowed: false, reason: "per_day", retryAfterMs };
     }
 
