@@ -12,6 +12,34 @@ export interface Health {
   defaultMode: Mode;
 }
 
+export interface SearchParams {
+  query: string;
+  k?: number;
+  mode?: Mode;
+  view?: View;
+}
+
+export interface SearchResult {
+  chunk_id: string;
+  story_id: string;
+  title: string;
+  score: number;
+  text?: string;
+  snippet?: string;
+  ranks?: { vector?: number; keyword?: number };
+  [extra: string]: unknown;
+}
+
+export interface SearchResponse {
+  query: string;
+  k: number;
+  mode: Mode;
+  view: View;
+  minScore: number | null;
+  results: SearchResult[];
+  [extra: string]: unknown;
+}
+
 export type StorySearchErrorKind = "unreachable" | "api_error" | "http_status" | "bad_response";
 
 /**
@@ -42,6 +70,8 @@ export interface ApiClientOptions {
 
 export interface ApiClient {
   health(): Promise<Health>;
+  /** Runs a search. Options left out are not sent, so the API's own defaults apply. */
+  search(params: SearchParams): Promise<SearchResponse>;
 }
 
 const BAD_RESPONSE = "unexpected response from story-search API";
@@ -113,6 +143,16 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
       const body = await request("/health");
       if (!isHealth(body)) throw new StorySearchError("bad_response", BAD_RESPONSE);
       return body;
+    },
+
+    async search({ query, k, mode, view }) {
+      const params = new URLSearchParams({ q: query });
+      if (k !== undefined) params.set("k", String(k));
+      if (mode !== undefined) params.set("mode", mode);
+      if (view !== undefined) params.set("view", view);
+      const body = await request(`/search?${params}`);
+      if (!isObject(body) || !Array.isArray(body.results)) throw new StorySearchError("bad_response", BAD_RESPONSE);
+      return body as SearchResponse;
     },
   };
 }
