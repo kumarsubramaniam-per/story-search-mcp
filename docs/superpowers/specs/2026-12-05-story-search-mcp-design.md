@@ -150,7 +150,7 @@ The code splits into four modules so each can be tested on its own:
 
 | Situation | Tool error message (gist) |
 |---|---|
-| API not reachable, or timed out (30 s) | story-search API not reachable at `<url>`; is it running? |
+| API not reachable, or timed out (30 s for `/search`, 5 s for `/health`) | story-search API not reachable at `<url>`; is it running? |
 | API returns `{error:{code,message}}` | `<code>`: `<message>`, passed through |
 | API returns any other non-2xx (such as the 503 at shutdown) | story-search API error `<status>` |
 | API response isn't valid JSON or lacks `results` | unexpected response from story-search API |
