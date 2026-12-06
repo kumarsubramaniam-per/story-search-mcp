@@ -9,7 +9,7 @@ export function createMcpServer(deps: SearchToolDeps): McpServer {
     TOOL_NAME,
     {
       title: "Search stories",
-      description: describeTool(deps.health.peek()),
+      description: describeTool(deps.health.peek(), deps.collectionDescription),
       inputSchema: searchInputSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

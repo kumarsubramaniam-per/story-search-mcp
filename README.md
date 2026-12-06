@@ -45,6 +45,7 @@ All settings are environment variables. `.env` in the folder the server starts f
 | `RATE_LIMIT_PER_MINUTE` | `20` | Paid searches per rolling minute, all agents together. `0` blocks paid searches. |
 | `RATE_LIMIT_PER_DAY` | `500` | Paid searches per UTC day. `0` blocks paid searches. |
 | `STATE_DIR` | `./state` | Folder for the daily counter and the lock file. |
+| `TOOL_COLLECTION_DESCRIPTION` | empty | Optional text that starts the tool description (see [Describe your collection](#describe-your-collection)). At most 1000 characters. |
 
 An invalid setting stops the server at startup with a message naming the variable; the token's value is never
 printed.
@@ -132,6 +133,20 @@ The tool description tells the agent what the defaults mean, that an empty resul
 story can appear more than once (as separate passages), that scores can't be compared across modes, and which
 modes the API has set up.
 
+### Describe your collection
+
+The built-in description is generic: it explains how to use the tool, not what the documents are. Agents pick
+tools by their descriptions, so tell them what the collection holds and when to use it, in
+`TOOL_COLLECTION_DESCRIPTION`. For example:
+
+```
+TOOL_COLLECTION_DESCRIPTION=These are a research team's meeting notes since 2024, one note per meeting. Use when asked what was decided, who owns a task, or when a topic was last discussed.
+```
+
+The text goes first in the description, before the generic guidance. It stays in your `.env`, never in the repo
+or the logs. It's sent to every agent that lists the tool, and from there to the agent's model provider. Restart
+the server after changing it; Claude Desktop picks it up on its next connection (restart Desktop to be sure).
+
 **Paid and free searches.** `vector` and `hybrid` each make one embedding call and count toward the limits;
 `keyword` is free and unlimited. A search with no `mode` counts as paid unless the API's default is `keyword`.
 
@@ -215,6 +230,7 @@ come only from `--env-file` or `-e`.
 
 | Symptom | Likely cause |
 |---|---|
+| Claude Desktop: "couldn't start", and its log shows `Dynamic Client Registration rejected (HTTP 404)` | The token doesn't match, and `mcp-remote` then tried an OAuth sign-in, which this server doesn't offer. Check `AUTH_HEADER` is exactly `Bearer <your token>`, with `Bearer` and one space. The server's log shows `request_refused` with reason `token`. |
 | 401 `missing or invalid token` | The agent's token doesn't match `MCP_AUTH_TOKEN`, or the header isn't exactly `Authorization: Bearer <token>`. |
 | 403 | The `Host` isn't in `MCP_ALLOWED_HOSTS`, or the request came from a web page (`Origin`) not in `MCP_ALLOWED_ORIGINS`. |
 | "story-search API not reachable" | The API isn't running at `STORY_SEARCH_URL`. In a container: host networking is off. |

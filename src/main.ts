@@ -46,7 +46,14 @@ void health.get();
 const server = createServer(
   createRequestHandler({
     config,
-    tool: { client, health, limiter, limits: { perMinute: config.ratePerMinute, perDay: config.ratePerDay }, log },
+    tool: {
+      client,
+      health,
+      limiter,
+      limits: { perMinute: config.ratePerMinute, perDay: config.ratePerDay },
+      log,
+      collectionDescription: config.collectionDescription,
+    },
     log,
   }),
 );

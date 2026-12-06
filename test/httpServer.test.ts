@@ -26,7 +26,9 @@ afterEach(async () => {
   server = null;
 });
 
-async function start(opts: { allowedOrigins?: string[]; reply?: (url: URL) => Response } = {}) {
+async function start(
+  opts: { allowedOrigins?: string[]; reply?: (url: URL) => Response; collectionDescription?: string } = {},
+) {
   const fetch: FakeFetch = fakeFetch(opts.reply ?? ((url) => json(200, apiBody(url.searchParams.get("q") ?? ""))));
   const lines: string[] = [];
   const snapshot: HealthSnapshot = { health, fresh: true, versionMismatch: null };
@@ -40,6 +42,7 @@ async function start(opts: { allowedOrigins?: string[]; reply?: (url: URL) => Re
       limiter: { tryAcquire: async () => ({ allowed: true as const }) },
       limits: { perMinute: 20, perDay: 500 },
       log,
+      collectionDescription: opts.collectionDescription ?? null,
     },
     log,
   };
@@ -120,6 +123,20 @@ describe("http server", () => {
       expect(reply.status, method).toBe(405);
       expect(reply.headers.allow).toBe("POST");
     }
+  });
+
+  it("tools/list shows the collection description", async () => {
+    const { url } = await start({ collectionDescription: "These are sample notes." });
+    const reply = await rpc(url, { jsonrpc: "2.0", id: 1, method: "tools/list" }, auth);
+    expect(reply.json.result.tools[0].description.startsWith("These are sample notes. ")).toBe(true);
+  });
+
+  it("collection description is never logged", async () => {
+    const { url, lines } = await start({ collectionDescription: "These are sample notes." });
+    await rpc(url, { jsonrpc: "2.0", id: 1, method: "tools/list" }, auth);
+    await callTool(url, { query: "q1" }, auth);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join("\n")).not.toContain("sample notes");
   });
 
   it("tools/list shows the tool", async () => {
