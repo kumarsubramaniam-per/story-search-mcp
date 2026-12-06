@@ -74,8 +74,13 @@ export interface ApiClientOptions {
   /** Base URL without a trailing slash. */
   baseUrl: string;
   fetch?: typeof globalThis.fetch;
-  /** Default 30000. */
+  /** Timeout for /search. Default 30000. */
   timeoutMs?: number;
+  /**
+   * Timeout for /health. Default 5000. Kept short because a tool call can refresh health before searching, and
+   * the two waits together must stay under an MCP client's own request timeout when the API hangs.
+   */
+  healthTimeoutMs?: number;
 }
 
 export interface ApiClient {
@@ -108,15 +113,16 @@ function isHealth(body: unknown): body is Health {
 export function createApiClient(opts: ApiClientOptions): ApiClient {
   const doFetch = opts.fetch ?? globalThis.fetch;
   const timeoutMs = opts.timeoutMs ?? 30_000;
+  const healthTimeoutMs = opts.healthTimeoutMs ?? 5_000;
 
   /** GETs `path` (which starts with "/") and returns the parsed JSON body of a 2xx reply. */
-  async function request(path: string): Promise<unknown> {
+  async function request(path: string, timeout: number): Promise<unknown> {
     let response: Response;
     let bodyText: string;
     try {
       response = await doFetch(opts.baseUrl + path, {
         headers: { accept: "application/json" },
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(timeout),
       });
       bodyText = await response.text();
     } catch {
@@ -150,7 +156,7 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
 
   return {
     async health() {
-      const body = await request("/health");
+      const body = await request("/health", healthTimeoutMs);
       // Check the version before the shape: another version may have a different shape, and the caller
       // must learn that the contract changed rather than see a generic bad response.
       if (isObject(body) && typeof body.apiVersion === "number" && body.apiVersion !== SUPPORTED_API_VERSION) {
@@ -169,7 +175,7 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
       if (k !== undefined) params.set("k", String(k));
       if (mode !== undefined) params.set("mode", mode);
       if (view !== undefined) params.set("view", view);
-      const body = await request(`/search?${params}`);
+      const body = await request(`/search?${params}`, timeoutMs);
       if (!isObject(body) || !Array.isArray(body.results)) throw new StorySearchError("bad_response", BAD_RESPONSE);
       return body as SearchResponse;
     },

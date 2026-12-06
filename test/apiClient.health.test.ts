@@ -97,8 +97,17 @@ describe("health()", () => {
     expect(err.message).toBe("story-search API not reachable at http://api.test:3000; is it running?");
   });
 
+  it("health has its own short timeout", async () => {
+    const started = Date.now();
+    const err = await rejection(
+      createApiClient({ baseUrl, fetch: hangingFetch(), timeoutMs: 30_000, healthTimeoutMs: 20 }).health(),
+    );
+    expect(err.kind).toBe("unreachable");
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it("timeout", async () => {
-    const err = await rejection(createApiClient({ baseUrl, fetch: hangingFetch(), timeoutMs: 20 }).health());
+    const err = await rejection(createApiClient({ baseUrl, fetch: hangingFetch(), healthTimeoutMs: 20 }).health());
     expect(err.kind).toBe("unreachable");
     expect(err.message).toBe("story-search API not reachable at http://api.test:3000; is it running?");
   });
