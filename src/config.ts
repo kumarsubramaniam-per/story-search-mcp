@@ -10,6 +10,8 @@ export interface Config {
   ratePerMinute: number;
   ratePerDay: number;
   stateDir: string;
+  /** Optional text that starts the tool description: what the collection is and when to use it. */
+  collectionDescription: string | null;
 }
 
 /** A setting is missing or invalid. The message names the variable and never contains a secret value. */
@@ -25,6 +27,7 @@ export class ConfigError extends Error {
 
 const DEFAULT_ALLOWED_HOSTS = ["127.0.0.1", "localhost", "[::1]"];
 const MIN_TOKEN_LENGTH = 32;
+const MAX_COLLECTION_DESCRIPTION = 1000;
 
 type Env = Record<string, string | undefined>;
 
@@ -68,6 +71,15 @@ function parseToken(raw: string | undefined): string {
   return raw;
 }
 
+function parseCollectionDescription(raw: string | undefined): string | null {
+  const text = (raw ?? "").trim();
+  if (text === "") return null;
+  if (text.length > MAX_COLLECTION_DESCRIPTION) {
+    throw new ConfigError("TOOL_COLLECTION_DESCRIPTION", `must be at most ${MAX_COLLECTION_DESCRIPTION} characters`);
+  }
+  return text;
+}
+
 /** Turns environment variables into a validated Config. Throws ConfigError on the first invalid setting. */
 export function loadConfig(env: Env): Config {
   const allowedHosts = parseList(env.MCP_ALLOWED_HOSTS);
@@ -81,5 +93,6 @@ export function loadConfig(env: Env): Config {
     ratePerMinute: parseInteger(env, "RATE_LIMIT_PER_MINUTE", 20, 0, Number.MAX_SAFE_INTEGER),
     ratePerDay: parseInteger(env, "RATE_LIMIT_PER_DAY", 500, 0, Number.MAX_SAFE_INTEGER),
     stateDir: env.STATE_DIR || "./state",
+    collectionDescription: parseCollectionDescription(env.TOOL_COLLECTION_DESCRIPTION),
   };
 }

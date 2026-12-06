@@ -112,7 +112,7 @@ The code splits into four modules so each can be tested on its own:
   - `mode` (optional, one of the modes the API reports as set up).
   - `view` (optional, `full` or `snippet`).
   - Anything left out is not sent, so the API's own defaults apply (`k`=3, its default mode, `view=full`).
-- **Description:** written for an agent to pick correctly, in generic terms. It says:
+- **Description:** written for an agent to pick correctly, in generic terms. *(Added 2026-12-06.)* When `TOOL_COLLECTION_DESCRIPTION` is set, its text comes first, saying what the collection is and when to use it. Then the description says:
   - it searches the owner's private story collection and returns the best-matching passages;
   - the defaults are usually right, and the returned text is meant to be used as is;
   - an empty result means nothing matched (not an error);
@@ -220,6 +220,7 @@ when it exists. A `.env.example` lists every setting with comments.
 | `RATE_LIMIT_PER_MINUTE` | `20` | Paid searches, all agents together |
 | `RATE_LIMIT_PER_DAY` | `500` | Paid searches per UTC day |
 | `STATE_DIR` | `./state` (git-ignored) | Holds the daily counter file |
+| `TOOL_COLLECTION_DESCRIPTION` | empty | *(Added 2026-12-06.)* Optional owner-written text, at most 1000 characters, that starts the tool description. Never logged. Keeps collection-specific words out of the repo. |
 
 Invalid settings stop the server at startup with a message naming the variable. The message never includes the
 value of `MCP_AUTH_TOKEN`.

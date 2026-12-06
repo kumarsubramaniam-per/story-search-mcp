@@ -200,6 +200,22 @@ describe("runSearch", () => {
 });
 
 describe("describeTool", () => {
+  const fresh = { health: healthFixture, fresh: true, versionMismatch: null };
+
+  it("starts with the collection description", () => {
+    const text = describeTool(fresh, "These are sample notes. Use for team questions.");
+    expect(text.startsWith("These are sample notes. Use for team questions. ")).toBe(true);
+    expect(text).toContain("free of rate limits");
+  });
+
+  it("separates the collection description", () => {
+    expect(describeTool(fresh, "These are sample notes").startsWith("These are sample notes. ")).toBe(true);
+  });
+
+  it("no collection description leaves the text unchanged", () => {
+    expect(describeTool(fresh, null)).toBe(describeTool(fresh));
+  });
+
   it("description", () => {
     const text = describeTool({ health: healthFixture, fresh: true, versionMismatch: null });
     expect(text).toContain("vector");

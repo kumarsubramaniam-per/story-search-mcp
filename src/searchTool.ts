@@ -40,6 +40,8 @@ export interface SearchToolDeps {
   limits: { perMinute: number; perDay: number };
   log: Logger;
   monotonicNow?: () => number;
+  /** Optional owner-written text that starts the tool description (never logged). */
+  collectionDescription?: string | null;
 }
 
 const MODE_MEANINGS: Record<Mode, string> = {
@@ -53,10 +55,14 @@ function availableModes(snapshot: HealthSnapshot): Mode[] {
   return modes ? MODES.filter((m) => modes[m]) : [...MODES];
 }
 
-export function describeTool(snapshot: HealthSnapshot): string {
+export function describeTool(snapshot: HealthSnapshot, collectionDescription?: string | null): string {
   const modes = availableModes(snapshot);
   const keywordAvailable = modes.includes("keyword");
+  const intro = collectionDescription
+    ? [/[.!?]$/.test(collectionDescription) ? collectionDescription : `${collectionDescription}.`]
+    : [];
   return [
+    ...intro,
     "Search the owner's private story collection and return the best-matching passages, best first.",
     "The defaults are usually right: send just the query, and use the returned text as is to answer.",
     "An empty result list means nothing matched; it is not an error.",

@@ -26,7 +26,24 @@ describe("loadConfig", () => {
       ratePerMinute: 20,
       ratePerDay: 500,
       stateDir: "./state",
+      collectionDescription: null,
     });
+  });
+
+  it("trims the collection description", () => {
+    expect(loadConfig({ ...base, TOOL_COLLECTION_DESCRIPTION: "  These are sample notes.\n" }).collectionDescription).toBe(
+      "These are sample notes.",
+    );
+    expect(loadConfig({ ...base, TOOL_COLLECTION_DESCRIPTION: "   " }).collectionDescription).toBeNull();
+  });
+
+  it("limits the collection description", () => {
+    const max = "n".repeat(1000);
+    expect(loadConfig({ ...base, TOOL_COLLECTION_DESCRIPTION: max }).collectionDescription).toBe(max);
+    const tooLong = "sample-text-".padEnd(1001, "x");
+    const err = configError(() => loadConfig({ ...base, TOOL_COLLECTION_DESCRIPTION: tooLong }));
+    expect(err.variable).toBe("TOOL_COLLECTION_DESCRIPTION");
+    expect(err.message).not.toContain("sample-text-");
   });
 
   it("normalises the API URL", () => {
