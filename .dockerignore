@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+state
+node_modules
+.git
+.gitignore
+.superpowers
+.claude
+test
+docs
+*.log

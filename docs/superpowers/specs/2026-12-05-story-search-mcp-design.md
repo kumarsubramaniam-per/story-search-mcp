@@ -1,6 +1,6 @@
 # story-search-mcp: design
 
-*2026-12-05. Status: approved by the owner.*
+*2026-12-05. Status: approved by the owner; milestones 1–4 built. How to set up and run it: [README](../../../README.md).*
 *Contract read from github.com/kumarsubramaniam-per/story-search at commit `71d2c78` (`spec.md` §6, §8, §11).*
 
 ## Intent
@@ -242,8 +242,10 @@ value of `MCP_AUTH_TOKEN`.
   - Start with `npm start`, which runs `tsx src/main.ts`.
   - **Claude Code:** `claude mcp add --transport http story-search http://127.0.0.1:3100/mcp --header
     "Authorization: Bearer …"`.
-  - **Claude Desktop:** a `claude_desktop_config.json` entry running `npx mcp-remote http://127.0.0.1:3100/mcp
-    --header "Authorization: Bearer ${MCP_AUTH_TOKEN}"`, with the token in that entry's `env`.
+  - **Claude Desktop:** a `claude_desktop_config.json` entry running `npx -y mcp-remote
+    http://127.0.0.1:3100/mcp --header "Authorization:${AUTH_HEADER}"`, with `"AUTH_HEADER": "Bearer <token>"`
+    in that entry's `env`. There are no spaces in the `args` value: `mcp-remote` documents a Windows bug with
+    spaces in `args`. This form was tested in milestone 3.
   - The README shows both, and notes that `mcp-remote` is a third-party package the owner runs on the laptop. It
     isn't a dependency of this repo.
 - **Container:**
@@ -251,7 +253,10 @@ value of `MCP_AUTH_TOKEN`.
     the same start command.
   - `STATE_DIR` is a volume.
   - The README shows `docker run` with the settings as `-e` variables or an `--env-file`.
-- **Container to API, an open risk to verify first.** The API listens only on the laptop's `127.0.0.1` and
+  - *(As built.)* `docker run -d --name story-search-mcp --network host --env-file .env -v
+    story-search-mcp-state:/app/state story-search-mcp`. The image runs `node --import tsx src/main.ts`, so node is
+    pid 1 and handles SIGTERM; it has a `/healthz` health check, and `.dockerignore` keeps `.env` and `state/` out.
+- **Container to API, verified in milestone 1 (see the spike findings below).** The API listens only on the laptop's `127.0.0.1` and
   refuses any `Host` that isn't a loopback name. So a container calling `http://host.docker.internal:3000` will
   probably get 403 `forbidden_host`, and may not connect at all. Node's `fetch` may not allow overriding `Host`.
   Plan:
@@ -306,17 +311,17 @@ Docker Desktop 29.9.2 on macOS, `node:24-slim`, API at `71d2c78`. MCP SDK v2: `@
 
 One at a time; each stops for a summary.
 
-1. **Project setup and API client:** `package.json`, `tsconfig`, vitest, config module, `search()` and
+1. **Project setup and API client** *(done)*: `package.json`, `tsconfig`, vitest, config module, `search()` and
    `health()` with error mapping, tests. *(Builder's call.)* It starts with a short throwaway spike of the
    container-to-API check (a plain Node `fetch` from a container, with host networking and without), because its
    result could change where the server can run. The spike also checks that a minimal v2 server over Streamable
    HTTP is accepted by Claude Code and by `mcp-remote`, which must negotiate a protocol version with a 2026-07-28
    server. If no container setup can reach the API, the work stops and the
    owner decides before going further.
-2. **Rate limiter:** per minute and per day, persisted, tests.
-3. **MCP server:** tool, Streamable HTTP, token, Origin and Host checks, `/healthz`, logging, tests; a manual run
+2. **Rate limiter** *(done)*: per minute and per day, persisted, tests.
+3. **MCP server** *(done)*: tool, Streamable HTTP, token, Origin and Host checks, `/healthz`, logging, tests; a manual run
    from Claude Code against the real API.
-4. **Deployment:** README (Claude Code and Claude Desktop setup), `.env.example`, `Dockerfile`, the
+4. **Deployment** *(done)*: README (Claude Code and Claude Desktop setup), `.env.example`, `Dockerfile`, the
    container-to-API check above.
 
 ## Left to the builder
