@@ -63,11 +63,10 @@ It logs one JSON line to stderr when it is ready:
 {"ts":"…","event":"server_start","host":"127.0.0.1","port":3100,"api_url":"http://127.0.0.1:3000","per_minute":20,"per_day":500}
 ```
 
-Check it is up (no token needed):
+Check it is up (no token needed). It answers `{"ok":true}`:
 
 ```bash
 curl http://127.0.0.1:3100/healthz
-# {"ok":true}
 ```
 
 Stop it with Ctrl-C. It logs `server_stop` and releases its lock.
@@ -201,10 +200,12 @@ docker run -d --name story-search-mcp --network host --env-file .env \
 The default `STORY_SEARCH_URL` and `MCP_HOST` (both `127.0.0.1`) work as they are. Agents connect to
 `http://127.0.0.1:3100/mcp` exactly as above.
 
+Follow the JSON log lines, restart, or stop it (a stop logs `server_stop` and releases the lock):
+
 ```bash
-docker logs -f story-search-mcp      # JSON log lines
+docker logs -f story-search-mcp
 docker restart story-search-mcp
-docker stop story-search-mcp         # logs server_stop and releases the lock
+docker stop story-search-mcp
 ```
 
 The image runs as the non-root `node` user, has a health check on `/healthz`, and never contains `.env`; settings
@@ -226,8 +227,10 @@ come only from `--env-file` or `-e`.
 
 ## Development
 
+Run the tests (vitest, offline: the API is always faked) and the type check:
+
 ```bash
-npm test          # vitest, offline: the API is always faked
+npm test
 npm run typecheck
 ```
 
