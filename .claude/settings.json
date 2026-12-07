@@ -1,5 +1,14 @@
 {
   "enabledPlugins": {
-    "superpowers@claude-plugins-official": true
+    "superpowers@claude-plugins-official": true,
+    "review-gate@kumarsubramaniam-per": true
+  },
+  "extraKnownMarketplaces": {
+    "kumarsubramaniam-per": {
+      "source": {
+        "source": "github",
+        "repo": "kumarsubramaniam-per/review-gate"
+      }
+    }
   }
 }
