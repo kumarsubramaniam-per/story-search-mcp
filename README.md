@@ -256,7 +256,9 @@ each milestone's plan in [`docs/superpowers/plans/`](docs/superpowers/plans/).
 ### Claude Code plugins
 
 The project settings turn on two plugins, but Claude Code doesn't download a plugin just because a committed file
-enables it. Each collaborator installs them once per clone:
+enables it. Each collaborator installs them once per clone. First open the project in Claude Code and trust the
+folder, so the `review-gate` marketplace declared in `.claude/settings.json` gets added (or add it yourself with
+`claude plugin marketplace add kumarsubramaniam-per/review-gate`). Then run:
 
 ```bash
 claude plugin install superpowers@claude-plugins-official --scope project
@@ -265,8 +267,7 @@ claude plugin install review-gate@kumarsubramaniam-per --scope project
 
 Then start a new Claude Code session (or run `/reload-plugins`) and run `/review-gate:setup` in the project. That
 installs the git pre-push hook, which refuses a push until a `/code-review` has passed on the commit. Git doesn't
-version hooks, so every clone needs this step. The marketplace for `review-gate` is declared in
-`.claude/settings.json`; Claude Code adds it after you trust the folder.
+version hooks, so every clone needs this step.
 
 Run the review on a feature branch: the gate doesn't accept a review of the default branch.
 
